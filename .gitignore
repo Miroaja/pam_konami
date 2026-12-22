@@ -1,0 +1,19 @@
+# build output
+build/
+*.so
+*.o
+
+# editor and tooling
+.clangd
+.cache/
+compile_commands.json
+
+# local tests
+test/
+test.mk
+
+# makepkg output
+aur/src/
+aur/pkg/
+aur/pam_konami-git/
+aur/*.pkg.tar.*
