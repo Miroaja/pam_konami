@@ -18,10 +18,14 @@ constexpr size_t max_code_len = 128;
 constexpr int input_timeout_ms = 60'000;
 constexpr int max_connect_timeout_s = 3600;
 constexpr std::string_view connect_timeout_key = "connect_timeout=";
+constexpr std::string_view ask_argument = "ask";
 
 struct konami_options {
   /* How long to wait for a controller when none is connected. */
   int connect_timeout_ms = 0;
+  /* In a password stack: ask if the user wants to change the code or the
+   * password. */
+  bool ask = false;
 };
 
 /* Reads a whole number of seconds. Nothing means the text is not valid. */
@@ -42,6 +46,10 @@ inline konami_options parse_options(pam_handle_t *pamh, int argc,
   konami_options options{};
   for (int i = 0; i < argc; ++i) {
     const std::string_view arg(argv[i]);
+    if (arg == ask_argument) {
+      options.ask = true;
+      continue;
+    }
     if (!arg.starts_with(connect_timeout_key)) {
       pam_syslog(pamh, LOG_ERR, "unknown argument [%s]", argv[i]);
       continue;

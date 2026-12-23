@@ -2,6 +2,8 @@
 #include "konami_code.hpp"
 #include "konami_store.hpp"
 
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -15,6 +17,13 @@ using namespace pam_konami;
 namespace {
 
 constexpr const char *controllers_key = "pam_konami_controllers";
+constexpr const char *target_key = "pam_konami_target";
+
+enum class change_target { password, code };
+
+/* The answer is kept in the PAM handle as the address of one of these. */
+char code_marker;
+char password_marker;
 
 konami_return_t<std::string> get_user_name(pam_handle_t *pamh) {
   const char *name_ptr = nullptr;
@@ -35,6 +44,37 @@ konami_return_t<std::string> get_user_name(pam_handle_t *pamh) {
     return std::unexpected(PAM_USER_UNKNOWN);
   }
   return name;
+}
+
+/* Asks which secret to change. If the question cannot be asked, the answer is
+ * "password", so the normal password change goes on. */
+change_target ask_target(pam_handle_t *pamh) {
+  char *answer = nullptr;
+  const int rc =
+      pam_prompt(pamh, PAM_PROMPT_ECHO_ON, &answer,
+                 "Change your konami code instead of your password? [y/N] ");
+  const bool wants_code = rc == PAM_SUCCESS && answer != nullptr &&
+                          (answer[0] == 'y' || answer[0] == 'Y');
+  if (answer != nullptr) {
+    explicit_bzero(answer, std::strlen(answer));
+    free(answer);
+  }
+  return wants_code ? change_target::code : change_target::password;
+}
+
+/* PAM calls the module twice. The question is asked only once. */
+change_target chosen_target(pam_handle_t *pamh) {
+  const void *saved = nullptr;
+  if (pam_get_data(pamh, target_key, &saved) == PAM_SUCCESS &&
+      saved != nullptr) {
+    return saved == &code_marker ? change_target::code
+                                 : change_target::password;
+  }
+  const change_target target = ask_target(pamh);
+  pam_set_data(pamh, target_key,
+               target == change_target::code ? &code_marker : &password_marker,
+               nullptr);
+  return target;
 }
 
 void drop_controllers(pam_handle_t *, void *data, int) {
@@ -110,7 +150,10 @@ PAM_EXTERN int pam_sm_setcred([[maybe_unused]] pam_handle_t *pamh,
 }
 
 /* Changes the code of the user. PAM calls this twice: first with
- * PAM_PRELIM_CHECK, then with PAM_UPDATE_AUTHTOK. */
+ * PAM_PRELIM_CHECK, then with PAM_UPDATE_AUTHTOK.
+ *
+ * With the "ask" argument, the user can choose the password instead. The
+ * module then returns PAM_IGNORE, and the next module changes the password. */
 PAM_EXTERN int pam_sm_chauthtok(pam_handle_t *pamh, int flags, int argc,
                                 const char **argv) {
   const konami_options options = parse_options(pamh, argc, argv);
@@ -119,6 +162,10 @@ PAM_EXTERN int pam_sm_chauthtok(pam_handle_t *pamh, int flags, int argc,
   const auto name = get_user_name(pamh);
   if (!name) {
     return name.error();
+  }
+
+  if (options.ask && chosen_target(pamh) == change_target::password) {
+    return PAM_IGNORE;
   }
 
   if (flags & PAM_PRELIM_CHECK) {

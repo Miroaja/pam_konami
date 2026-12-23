@@ -20,15 +20,17 @@ Add the module as 'sufficient' in your pam config
     auth  sufficient  pam_konami.so
     auth  required    pam_unix.so
 
-To set your code, add this line to `/etc/pam.d/passwd`, then run `passwd`:
+To set your code, use `passwd`. Put the module above your password module
+in `/etc/pam.d/passwd`, with the `ask` argument:
 
-    password  optional  pam_konami.so
+    password  [success=done ignore=ignore default=die]  pam_konami.so ask
+    password  required                                  pam_unix.so
 
-It asks for the code twice. Codes are stored as argon2id hashes in
-`/etc/konami_shadow`, which only root can read.
+`passwd` then asks "Change your konami code instead of your password? [y/N]".
 
-Option: `connect_timeout=20` waits up to 20 seconds for you to plug in a
-controller. The default is to not wait.
+Options: `connect_timeout=N` waits up to N seconds for you to plug in a
+controller (the default is to not wait, so no controller counts as "no credentials could be gotten").
+`ask` is for the password stack, see above.
 
 ## Good to know
 
