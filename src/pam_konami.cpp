@@ -112,10 +112,10 @@ struct release_guard {
 } // namespace
 
 /* Checks the code of the user against the stored hash. */
-PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc,
+PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh,
+                                   [[maybe_unused]] int flags, int argc,
                                    const char **argv) {
   const konami_options options = parse_options(pamh, argc, argv);
-  const bool silent = (flags & PAM_SILENT) != 0;
 
   const auto name = get_user_name(pamh);
   if (!name) {
@@ -134,7 +134,7 @@ PAM_EXTERN int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc,
     return PAM_AUTHINFO_UNAVAIL;
   }
 
-  const auto code = _pam_konami_ask_code(silent, pamh, options);
+  const auto code = _pam_konami_ask_code(pamh, options);
   if (!code) {
     return code.error();
   }
@@ -157,7 +157,6 @@ PAM_EXTERN int pam_sm_setcred([[maybe_unused]] pam_handle_t *pamh,
 PAM_EXTERN int pam_sm_chauthtok(pam_handle_t *pamh, int flags, int argc,
                                 const char **argv) {
   const konami_options options = parse_options(pamh, argc, argv);
-  const bool silent = (flags & PAM_SILENT) != 0;
 
   const auto name = get_user_name(pamh);
   if (!name) {
@@ -182,7 +181,7 @@ PAM_EXTERN int pam_sm_chauthtok(pam_handle_t *pamh, int flags, int argc,
       return controllers.error();
     }
     const auto old_code = _pam_konami_ask_code(
-        **controllers, silent, pamh, options,
+        **controllers, pamh, options,
         "[Please input your current konami code, then press START]");
     if (!old_code) {
       release_controllers(pamh);
@@ -203,13 +202,13 @@ PAM_EXTERN int pam_sm_chauthtok(pam_handle_t *pamh, int flags, int argc,
       return controllers.error();
     }
     const auto first = _pam_konami_ask_code(
-        **controllers, silent, pamh, options,
+        **controllers, pamh, options,
         "[Please input your new konami code, then press START]");
     if (!first) {
       return first.error();
     }
     const auto second = _pam_konami_ask_code(
-        **controllers, silent, pamh, options,
+        **controllers, pamh, options,
         "[Please input the new konami code again, then press START]");
     if (!second) {
       return second.error();

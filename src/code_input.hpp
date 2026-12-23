@@ -73,7 +73,7 @@ inline int ms_until(steady_clock::time_point deadline) {
 }
 
 /* Gives the user time to connect a controller when none is present. */
-inline bool wait_for_controller(controller_set &controllers, bool silent,
+inline bool wait_for_controller(controller_set &controllers,
                                 pam_handle_t *const &pamh,
                                 int connect_timeout_ms) {
   if (!controllers.empty()) {
@@ -82,10 +82,8 @@ inline bool wait_for_controller(controller_set &controllers, bool silent,
   if (connect_timeout_ms <= 0) {
     return false;
   }
-  if (!silent) {
-    pam_info(pamh, "[No controller found. Connect one within %d seconds]",
-             (connect_timeout_ms + 999) / 1000);
-  }
+  pam_info(pamh, "[No controller found. Connect one within %d seconds]",
+           (connect_timeout_ms + 999) / 1000);
 
   const auto deadline =
       steady_clock::now() + std::chrono::milliseconds(connect_timeout_ms);
@@ -101,24 +99,24 @@ inline bool wait_for_controller(controller_set &controllers, bool silent,
 /* Blocks until the user presses the confirm button on any controller. The
  * events of all controllers join into one code, in time order.
  *
+ * The messages are prompts, not chatter, so PAM_SILENT does not hide them.
+ * Without them the user would not know that the module waits for buttons.
+ * sudo sets PAM_SILENT.
+ *
  * PAM_CRED_UNAVAIL means that no controller was there to use.
  *
  * The grabs last as long as the set. Several prompts on one set leave no gap
  * for other programs. */
 inline konami_return_t<konami>
-_pam_konami_ask_code(controller_set &controllers, bool silent,
-                     pam_handle_t *const &pamh, const konami_options &options,
-                     const char *prompt) {
-  if (!wait_for_controller(controllers, silent, pamh,
-                           options.connect_timeout_ms)) {
+_pam_konami_ask_code(controller_set &controllers, pam_handle_t *const &pamh,
+                     const konami_options &options, const char *prompt) {
+  if (!wait_for_controller(controllers, pamh, options.connect_timeout_ms)) {
     return std::unexpected(PAM_CRED_UNAVAIL);
   }
   controllers.discard_pending();
   controllers.reset_state();
 
-  if (!silent) {
-    pam_info(pamh, "%s", prompt);
-  }
+  pam_info(pamh, "%s", prompt);
 
   const auto deadline =
       steady_clock::now() + std::chrono::milliseconds(input_timeout_ms);
@@ -156,15 +154,14 @@ _pam_konami_ask_code(controller_set &controllers, bool silent,
 
 /* One prompt with its own grab session. */
 inline konami_return_t<konami>
-_pam_konami_ask_code(bool silent, pam_handle_t *const &pamh,
-                     const konami_options &options,
+_pam_konami_ask_code(pam_handle_t *const &pamh, const konami_options &options,
                      const char *prompt = "[Please input your konami code, "
                                           "then press START]") {
   controller_set controllers(pamh);
   if (!controllers.valid() || !controllers.start()) {
     return std::unexpected(PAM_SYSTEM_ERR);
   }
-  return _pam_konami_ask_code(controllers, silent, pamh, options, prompt);
+  return _pam_konami_ask_code(controllers, pamh, options, prompt);
 }
 
 } // namespace pam_konami
