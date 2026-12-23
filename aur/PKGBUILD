@@ -1,5 +1,5 @@
-# Maintainer: Miroaja <FILL-IN-EMAIL>
-pkgname=pam_konami-git
+# Maintainer: Miroaja miro.pulkkinen@iki.fi
+# pkgname=pam_konami-git
 pkgver=r0.0000000
 pkgrel=1
 pkgdesc='PAM module that logs you in with a button code on a game controller'
